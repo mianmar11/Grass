@@ -1,7 +1,7 @@
 '''
 Zaw Ye Yaint Naing
 
-Purpose: The purpose of this program is to demonstrate 2D grass.
+Purpose: The purpose of this program is to demonstrate Simple 2D grass.
 
 Specification: This program create a simple grass visual 
 that can interact with given object that can eiither be mouse, or an game object.
@@ -10,15 +10,17 @@ Technical Specification:
 '''
 
 from perlin_noise import PerlinNoise
+import random
 import pygame
 from math import *
 from pygame.math import Vector2 as vec2
 
 pygame.init()
+pygame.display.set_caption("2D Grass Simulation")
 
 # Constants
-WIDTH = 320     # SCREEN WIDTH
-HEIGHT = 320    # SCREEN HEIGHT
+WIDTH = 640     # SCREEN WIDTH
+HEIGHT = 640    # SCREEN HEIGHT
 GRID_SIZE = 32  # BACKGROUND GRID SIZE
 
 # Grass Settings
@@ -30,16 +32,16 @@ GRASS_PROPERTIES = {
 
 class Blade:
     def __init__(self, x, y):
+        self.has_been_cut = False
+
         # Image & Surface
-        self.image = pygame.Surface(GRASS_PROPERTIES['size']).convert_alpha()
-        # self.image.fill(GRASS_PROPERTIES['color'])
+        self.image = pygame.Surface(GRASS_PROPERTIES['size'], pygame.SRCALPHA).convert_alpha()
         pygame.draw.rect(self.image, GRASS_PROPERTIES['color'], (0, 0, GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1]), 2)
-        self.ori_pos = ( # topleft
-            x, 
-            y
-        ) 
+        self.shadow = pygame.Surface((4, 6), pygame.SRCALPHA).convert_alpha()
+        self.shadow.set_alpha(50)
 
         # Positions
+        self.ori_pos = (x, y) # topleft position of the blade
         self.x, self.y = self.ori_pos
         self.rect = self.image.get_rect(topleft=(self.x, self.y))
 
@@ -53,6 +55,8 @@ class Blade:
         )
 
         # Motion
+        self.timing_offset = noise([self.x / WIDTH, self.y / HEIGHT]) * 2 * pi
+        self.angle_at_rest = 0
         self.angle = 0
         self.angle_range = 30
 
@@ -62,6 +66,7 @@ class Blade:
         render_x = rect.x - camera_offset[0]
         render_y = rect.y - camera_offset[1]
 
+        # Render the rotated image
         surf.blit(img, (render_x, render_y))
 
     def draw_hitboxes(self, surf, camera_offset=[0, 0]):
@@ -70,11 +75,14 @@ class Blade:
 
         pygame.draw.circle(surf, 'yellow', (render_x, render_y), 4)
         # pygame.draw.rect(surf, 'red', (render_x, render_y, img.get_width(), img.get_height()), 2)
-    
-    def update(self, force, dt):
-        self.angle = sin(force + self.y * 0.01 + self.x * 0.01) * self.angle_range
-        # self.angle *= 0.9  # Damping
 
+    def update(self, t, wind_force):
+        ripple = sin(t * 2 + self.timing_offset) * wind_force      # small per-blade sway
+        self.angle = ripple + self.angle_at_rest    # wind is about -0.5..0.5
+
+# Purpose: Rotate an image centered to a pivot point
+# Specification: This functions rottates an image, calculates the offset of the pivot point, and returns the rotated image and the corrected rect for rendering.
+# Returns: Rotated image and corrected rect for rendering
 def rotate_on_pivot(image: pygame.Surface, angle: float, pivot_pos: vec2|tuple, center_pos: vec2|tuple):
     surf = pygame.transform.rotate(image, angle)
 
@@ -84,42 +92,47 @@ def rotate_on_pivot(image: pygame.Surface, angle: float, pivot_pos: vec2|tuple, 
 
     return surf, rect
 
+def HandleGrass(grass, wind_force, t):
+    for blade in grass:
+        blade.draw(screen)
+        # blade.draw_hitboxes(screen)
+
+        blade.update(t, wind_force)
+
 # ----------------------------------------------------------------------------------------
 # Pygame Display Settings
-screen = pygame.display.set_mode((320, 320))
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
 clock = pygame.time.Clock()
 isRunning = True
 
-grass = [Blade(WIDTH//2, HEIGHT//2) for i in range(1) for j in range(1)]
-iTime = 0
 noise = PerlinNoise(octaves=4, seed=42)
-wind_force = 30
-rel_wind_force = 0
+
+grass = [Blade(i * 16, j * 16) for j in range(HEIGHT // 16) for i in range(WIDTH // 16)]
+
+iTime = 0       # Time to use for grass sway motion
+wind_force = 20 # Magnitude of wind force at given setting
+
+wind_force_timer = pygame.USEREVENT + 1
+pygame.time.set_timer(wind_force_timer, 2000)
 
 while isRunning:
     dt = clock.tick(60) / 1000
+
     # Handle Events
     for event in pygame.event.get():
+
         if event.type == pygame.QUIT:
             isRunning = False
+            
+        if event.type == wind_force_timer:
+            wind_force += random.uniform(-2, 2)
+            print(f"Wind Force Updated: {wind_force:.2f}")
 
     # Update Screen
     screen.fill((0, 0, 0))
 
-    # Draw Background
-    for i in range(WIDTH//GRID_SIZE):
-        for j in range(HEIGHT//GRID_SIZE):
-            pygame.draw.rect(screen, (30, 30, 30), (i * GRID_SIZE, j * GRID_SIZE, GRID_SIZE, GRID_SIZE), 1)
-
     # Grass
-    rel_wind_force = noise(iTime * 0.05) * wind_force
-    for blade in grass:
-        # Draw Grass
-        blade.draw(screen)
-        blade.draw_hitboxes(screen)
-
-        # Update Grass
-        blade.update(rel_wind_force, dt)
+    HandleGrass(grass, wind_force, iTime)
 
     iTime += 1 * dt
     pygame.display.flip()
