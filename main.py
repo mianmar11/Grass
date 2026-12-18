@@ -25,7 +25,7 @@ GRID_SIZE = 32  # BACKGROUND GRID SIZE
 
 # Grass Settings
 GRASS_PROPERTIES = {
-    "color" : '#3F9B0B',
+    "color" : (63, 155, 11),
     "size"  : [16, 64],
     "pivot" : (8, 64),  # Relative to the size (centered-bottom)
 }
@@ -35,8 +35,14 @@ class Blade:
         self.has_been_cut = False
 
         # Image & Surface
-        self.image = pygame.Surface(GRASS_PROPERTIES['size'], pygame.SRCALPHA).convert_alpha()
-        pygame.draw.rect(self.image, GRASS_PROPERTIES['color'], (0, 0, GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1]), 2)
+        # self.image = pygame.Surface(GRASS_PROPERTIES['size']).convert_alpha()
+        # pygame.draw.rect(self.image, GRASS_PROPERTIES['color'], (0, 0, GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1]), 2)
+        self.image = pygame.image.load('grass.png').convert_alpha()
+        self.image = pygame.transform.scale(self.image, GRASS_PROPERTIES['size'])
+
+        self.shade = self.image.copy()
+        self.shade.fill((0, 0, 0, 255))  # Black shade
+
         self.shadow = pygame.Surface((4, 6), pygame.SRCALPHA).convert_alpha()
         self.shadow.set_alpha(50)
 
@@ -67,6 +73,11 @@ class Blade:
         render_y = rect.y - camera_offset[1]
 
         # Render the rotated image
+        shade = pygame.transform.rotate(self.shade, self.angle)
+        shade_amount = sin(self.angle / self.angle_range * pi / 2) * 100
+        shade.set_alpha(shade_amount)
+        img.blit(shade, (0, 0))
+        
         surf.blit(img, (render_x, render_y))
 
     def draw_hitboxes(self, surf, camera_offset=[0, 0]):
@@ -92,6 +103,9 @@ def rotate_on_pivot(image: pygame.Surface, angle: float, pivot_pos: vec2|tuple, 
 
     return surf, rect
 
+def CreateGrass(width, height, grid_size):
+    return [Blade(i * grid_size, j * grid_size) for j in range(height // grid_size) for i in range(width // grid_size)]
+
 def HandleGrass(grass, wind_force, t):
     for blade in grass:
         blade.draw(screen)
@@ -107,16 +121,17 @@ isRunning = True
 
 noise = PerlinNoise(octaves=4, seed=42)
 
-grass = [Blade(i * 16, j * 16) for j in range(HEIGHT // 16) for i in range(WIDTH // 16)]
-
+grass = [Blade(WIDTH /2 - GRASS_PROPERTIES['pivot'][0], HEIGHT / 2 - GRASS_PROPERTIES['pivot'][1])]
+grass = CreateGrass(WIDTH, HEIGHT, 16)
 iTime = 0       # Time to use for grass sway motion
 wind_force = 20 # Magnitude of wind force at given setting
-
 wind_force_timer = pygame.USEREVENT + 1
 pygame.time.set_timer(wind_force_timer, 2000)
 
+print(len(grass), "blades of grass generated.")
+
 while isRunning:
-    dt = clock.tick(60) / 1000
+    dt = clock.tick(1000) / 1000
 
     # Handle Events
     for event in pygame.event.get():

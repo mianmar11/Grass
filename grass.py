@@ -10,7 +10,7 @@ class Grass:
         self.height = height
 
         self.image = pygame.Surface((width, height), pygame.SRCALPHA)
-        pygame.draw.polygon(self.image, (255, 255, 255), [(0, self.height), (self.width, 0), (self.width - random.randint(2, 3), self.height-2)])
+        pygame.draw.polygon(self.image, (63, 155, 11), [(0, self.height), (self.width, 0), (self.width - random.randint(2, 3), self.height-2)])
         self.pivot = (self.width/2, self.height)
         self.rot_angle = 0
 
