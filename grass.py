@@ -117,16 +117,14 @@ def CreateGrass(width, height, gap_size):
     return grass_blades
 
 def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos=[0, 0]):
-    for offset_x in range(-4, 5):
-        for offset_y in range(-4, 6):
-            offset = (offset_x, offset_y)
-
-            chunk_offset = (chunk_pos[0] + offset[0] * CHUNK_SIZE, chunk_pos[1] + offset[1] * CHUNK_SIZE)
-            try:
-                draw_surf.blits([grass[chunk_offset][key].get_draw_offset(ROTATED_BLADES, camera_offset) for key in grass[chunk_offset].keys()])
-                [grass[chunk_offset][key].update(t, wind_force) for key in grass[chunk_offset].keys()]
-            except KeyError:
-                pass
+    # Draw from Top to Bottom, Left to Right (to avoid overlapping issues)
+    for offset in NEIGHBOR_CHUNK_OFFSETS:
+        chunk_offset = (chunk_pos[0] + offset[0] * CHUNK_SIZE, chunk_pos[1] + offset[1] * CHUNK_SIZE)
+        try:
+            draw_surf.blits([grass[chunk_offset][key].get_draw_offset(ROTATED_BLADES, camera_offset) for key in grass[chunk_offset].keys()])
+            [grass[chunk_offset][key].update(t, wind_force) for key in grass[chunk_offset].keys()]
+        except KeyError:
+            pass
 
 # Generates a simple grass image and saves it as a .png file
 def GenerateGrassImg(width, height, color=(63, 155, 11), save_path="grass.png"):
@@ -149,7 +147,7 @@ def GenerateGrassImg(width, height, color=(63, 155, 11), save_path="grass.png"):
 
 
 # Generate Grass Image
-GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
+# GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
 
 # Set Up Necessary Global Grass Assets
 BLADE = pygame.image.load("grass.png").convert_alpha()
