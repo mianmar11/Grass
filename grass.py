@@ -14,9 +14,8 @@ class Blade:
         self.has_been_cut = False
 
         # Positions
-        self.ori_pos = (x - GRASS_PROPERTIES['pivot'][0], y - GRASS_PROPERTIES['pivot'][1])
+        self.ori_pos = (x - GRASS_PROPERTIES['pivot'][0], y - GRASS_PROPERTIES['pivot'][1]) # topleft corner of the blade image
         self.x, self.y = self.ori_pos
-        self.rect = pygame.Rect(self.x, self.y, GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1])
 
         self.pivot_pos = vec2(x, y)
         self.center_pos = vec2(
@@ -76,13 +75,19 @@ def rotate_on_pivot(image_size: tuple,angle: float, pivot_pos: vec2|tuple, cente
 
     return rect
 
-def add_color(surf, old_color, new_color):
-    final_color = [min(255, max(0, old_color[i] + new_color[i])) for i in range(3)]
-    
+def add_color(surf, new_color):
     for x in range(surf.get_width()):
         for y in range(surf.get_height()):
-            if surf.get_at((x, y)) == old_color:
-                surf.set_at((x, y), final_color)
+
+            pixel_color = surf.get_at((x, y))
+            if pixel_color.a != 0:  # Only modify non-transparent pixels
+                final_color = (
+                    max(0, min(255, pixel_color.r + new_color[0])),
+                    max(0, min(255, pixel_color.g + new_color[1])),
+                    max(0, min(255, pixel_color.b + new_color[2])),
+                    pixel_color.a  # Preserve the original alpha value
+                )
+                surf.set_at((x, y), final_color)  # Preserve the original alpha value
 
 # Public Functions
 def CountGrassBlades(grass):
@@ -91,49 +96,60 @@ def CountGrassBlades(grass):
         count += 1
     return count
 
-def CreateGrass(width, height, grid_size):
+def CreateGrass(width, height, gap_size):
     grass_blades = {}
     cached_blades_counter = {}
 
-    for j in range(0, height, grid_size):
-        for i in range(0, width, grid_size):
-            blade = Blade(i + grid_size//2, j + grid_size//2)
-            pos_key = f"{blade.pivot_pos.x}_{blade.pivot_pos.y}"
-            grass_blades[pos_key] = blade
+    for j in range(0, height):
+        for i in range(0, width):
+            random_offset_x = random.uniform(-gap_size/4, gap_size/4)
+            random_offset_y = random.uniform(-gap_size/4, gap_size/4)
+            blade_pos = (i * gap_size + gap_size//2 + random_offset_x, j * gap_size + gap_size//2 + random_offset_y)
 
-            angle_key = f"{blade.angle:.2f}"
-            # # Cache the blades with same angle to reduce redundant calculations
-            # if angle_key not in grass_blades:
-            #     grass_blades[angle_key] = [blade]
-            # else:
-            #     grass_blades[angle_key].append(blade)
-            # Count the number of blades with the same angle for debugging
-            if angle_key not in cached_blades_counter:
-                cached_blades_counter[angle_key] = 1
-            else:
-                cached_blades_counter[angle_key] += 1
+            chunk_offset = (i * gap_size // CHUNK_SIZE * CHUNK_SIZE, j * gap_size // CHUNK_SIZE * CHUNK_SIZE) # Round the x and y position to the nearest chunk size for caching
+            if grass_blades.get(chunk_offset) == None:
+                grass_blades[chunk_offset] = {}
 
-    print("Cached Grass Blade Angles:")
-    for angle, count in cached_blades_counter.items():
-        print(f"{angle}: {count}")
+            blade = Blade(*blade_pos)
+            pos_key = (blade.pivot_pos.x * gap_size // gap_size, blade.pivot_pos.y * gap_size // gap_size) # Round the y position to the nearest gap size for caching
+            grass_blades[chunk_offset][pos_key] = blade
 
     return grass_blades
 
-def HandleGrass(draw_surf, grass, wind_force, t):
-    draw_surf.blits([grass[key].get_draw_offset(ROTATED_BLADES) for key in grass.keys()])
-    # [grass[key].draw_hitboxes(draw_surf) for key in grass]
-    [grass[key].update(t, wind_force) for key in grass]
+def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos=[0, 0]):
+    for offset_x in range(-4, 5):
+        for offset_y in range(-4, 6):
+            offset = (offset_x, offset_y)
+
+            chunk_offset = (chunk_pos[0] + offset[0] * CHUNK_SIZE, chunk_pos[1] + offset[1] * CHUNK_SIZE)
+            try:
+                draw_surf.blits([grass[chunk_offset][key].get_draw_offset(ROTATED_BLADES, camera_offset) for key in grass[chunk_offset].keys()])
+                [grass[chunk_offset][key].update(t, wind_force) for key in grass[chunk_offset].keys()]
+            except KeyError:
+                pass
 
 # Generates a simple grass image and saves it as a .png file
 def GenerateGrassImg(width, height, color=(63, 155, 11), save_path="grass.png"):
     image = pygame.Surface((width, height), pygame.SRCALPHA)
-    pygame.draw.polygon(image, color, [(0, height), (width/2, 0), (width, height)])
+
+    # Triangle Shape of Grass Blade
+    # pygame.draw.polygon(image, color, [(0, height), (width/2, 0), (width, height)], 3)
+
+    # Add gradient shading to the grass blade
+    for y in range(height):
+        shade_factor = y / height
+        shade_color = (
+            max(0, min(255, int(color[0] * (1 - shade_factor)))),
+            max(0, min(255, int(color[1] * (1 - shade_factor)))),
+            max(0, min(255, int(color[2] * (1 - shade_factor))))
+        )
+        pygame.draw.line(image, shade_color, (0, y), (width, y))
 
     pygame.image.save(image, save_path)
 
 
 # Generate Grass Image
-# GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
+GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
 
 # Set Up Necessary Global Grass Assets
 BLADE = pygame.image.load("grass.png").convert_alpha()
@@ -144,8 +160,8 @@ ROTATED_BLADES = {
 
 # Shade Blades
 SHADED_BLADES = BLADE.copy()
-add_color(SHADED_BLADES, GRASS_PROPERTIES['color'], (-40, -40, -10))
+add_color(SHADED_BLADES, (-80, -80, -80))
 
 # Brighten Blades
 HIGHLIGHTENED_BLADES = BLADE.copy()
-add_color(HIGHLIGHTENED_BLADES, GRASS_PROPERTIES['color'], (40, 40, 40))
+add_color(HIGHLIGHTENED_BLADES, (40, 40, 40))

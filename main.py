@@ -28,10 +28,12 @@ pygame.time.set_timer(FPS_TIMER, 100)
 
 isRunning = True
 
+camera_offset = [0, 0]
+
 
 # Grass Generation
 from grass import *
-grass = CreateGrass(WIDTH, HEIGHT, 32)
+grass = CreateGrass(32, 32, 16)
 
 
 # Cached Images
@@ -47,8 +49,15 @@ pygame.time.set_timer(WIND_FORCE_TIMER, 2000)
 
 
 # Debugging
-print(len(grass), "blades of grass generated.")
-
+# for chunk in grass:
+#     print(f"Chunk Key: {chunk}")
+#     for blade in grass[chunk]:
+#         print(f"    Blade Key: {blade} | Pivot: {grass[chunk][blade].pivot_pos}")
+print(f"Chunks: {CountGrassBlades(grass)} |", end=" ")
+total_blades = 0
+for chunk in grass:
+    total_blades += CountGrassBlades(grass[chunk])
+print(f"Total Grass Blades: {total_blades}")
 
 def GetCachedSurface(grass, ROTATED_BLADES):
     # Create a new surface to draw the cached grass blades
@@ -65,6 +74,7 @@ def GetCachedSurface(grass, ROTATED_BLADES):
 # Main Loop
 while isRunning:
     dt = clock.tick(0) / 1000
+    mpos = pygame.mouse.get_pos()
 
     # Handle Events
     for event in pygame.event.get():
@@ -75,7 +85,7 @@ while isRunning:
         # Time to cache the blades into chunked images for performance optimization
         # if event.type == CACHE_TIMER:
         #     cached_surface[f"{degrees(global_angle):.2f}"] = GetCachedSurface(grass, ROTATED_BLADES)
-            
+
         if event.type == WIND_FORCE_TIMER:
             # wind_force += random.uniform(-2, 2)
             print(f"Wind Force: {wind_force:.2f} | Time: {iTime:.2f} | Grass Blades: {CountGrassBlades(grass)} | Cached Rotated Blades: {len(ROTATED_BLADES)} | Cached Surfaces: {len(cached_surface)}")
@@ -89,13 +99,25 @@ while isRunning:
     screen.fill("#045162")
 
     # Draw Chunked Grid
-    for x in range(0, WIDTH, CHUNK_SIZE):
-        pygame.draw.line(screen, "#0A7D9C", (x, 0), (x, HEIGHT), 1)
-    for y in range(0, HEIGHT, CHUNK_SIZE):
-        pygame.draw.line(screen, "#0A7D9C", (0, y), (WIDTH, y), 1)
+    for chunk_x in range(-CHUNK_SIZE, WIDTH + CHUNK_SIZE, CHUNK_SIZE):
+        for chunk_y in range(-CHUNK_SIZE, HEIGHT + CHUNK_SIZE, CHUNK_SIZE):
+            pygame.draw.rect(screen, "#0A7E8C", (chunk_x - camera_offset[0] % CHUNK_SIZE, chunk_y - camera_offset[1] % CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE), 1)
+            # Middle Chunk
+            if chunk_x == WIDTH//2 and chunk_y == HEIGHT//2:
+                pygame.draw.rect(screen, "#FFE600", (chunk_x - camera_offset[0] % CHUNK_SIZE, chunk_y - camera_offset[1] % CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE), 3)
+
+    if mpos[0] < 100:
+        camera_offset[0] -= 100 * dt * 2
+    elif mpos[0] > WIDTH - 100:
+        camera_offset[0] += 100 * dt * 2
+
+    if mpos[1] < 100:
+        camera_offset[1] -= 100 * dt * 2
+    elif mpos[1] > HEIGHT - 100:
+        camera_offset[1] += 100 * dt * 2
 
     # Grass
-    HandleGrass(screen, grass, wind_force, iTime)
+    HandleGrass(screen, grass, wind_force, iTime, camera_offset, [(camera_offset[0] + WIDTH/2) // CHUNK_SIZE * CHUNK_SIZE, (camera_offset[1] + HEIGHT/2) // CHUNK_SIZE * CHUNK_SIZE])
 
     iTime += 2 * dt
     pygame.display.flip()
