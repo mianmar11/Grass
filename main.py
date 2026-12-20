@@ -30,12 +30,12 @@ isRunning = True
 
 # Grass Generation
 from grass import *
-grass = CreateGrass(WIDTH, HEIGHT, 16)
+grass = CreateGrass(WIDTH, HEIGHT, 32)
 
 
 # Wind Settings
 iTime = 0       # Time to use for grass sway motion
-wind_force = 5 # Magnitude of wind force at given setting
+wind_force = 30 # Magnitude of wind force at given setting
 pygame.time.set_timer(WIND_FORCE_TIMER, 2000)
 
 
@@ -54,7 +54,7 @@ while isRunning:
             isRunning = False
             
         if event.type == WIND_FORCE_TIMER:
-            wind_force += random.uniform(-2, 2)
+            # wind_force += random.uniform(-2, 2)
             # print(f"Wind Force Updated: {wind_force:.2f}")
             print(f"Wind Force: {wind_force:.2f} | Time: {iTime:.2f} | Grass Blades: {CountGrassBlades(grass)} | Cached Rotated Blades: {len(ROTATED_BLADES)}")
 
@@ -65,8 +65,14 @@ while isRunning:
     # RED GREEN BLUE
     screen.fill("#045162")
 
+    for x in range(0, WIDTH, CHUNK_SIZE):
+        pygame.draw.line(screen, "#0A7D9C", (x, 0), (x, HEIGHT), 1)
+
+    for y in range(0, HEIGHT, CHUNK_SIZE):
+        pygame.draw.line(screen, "#0A7D9C", (0, y), (WIDTH, y), 1)
+
     # Grass
     HandleGrass(screen, grass, wind_force, iTime)
 
-    iTime += 2 * dt
+    iTime += 1 * dt
     pygame.display.flip()

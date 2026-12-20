@@ -14,17 +14,14 @@ class Blade:
         self.has_been_cut = False
 
         # Positions
-        self.ori_pos = (x, y) # topleft position of the blade
+        self.ori_pos = (x - GRASS_PROPERTIES['pivot'][0], y - GRASS_PROPERTIES['pivot'][1])
         self.x, self.y = self.ori_pos
         self.rect = pygame.Rect(self.x, self.y, GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1])
 
+        self.pivot_pos = vec2(x, y)
         self.center_pos = vec2(
             self.x + GRASS_PROPERTIES['size'][0]/2,
             self.y + GRASS_PROPERTIES['size'][1]/2
-        )
-        self.pivot_pos = vec2(
-            self.x + GRASS_PROPERTIES['pivot'][0],
-            self.y + GRASS_PROPERTIES['pivot'][1]
         )
 
         # Motion
@@ -59,8 +56,8 @@ class Blade:
         return (img, (render_x, render_y))
 
     def draw_hitboxes(self, surf, camera_offset=[0, 0]):
-        render_x = self.x + GRASS_PROPERTIES['pivot'][0] - camera_offset[0]
-        render_y = self.y + GRASS_PROPERTIES['pivot'][1] - camera_offset[1]
+        render_x = self.pivot_pos.x - camera_offset[0]
+        render_y = self.pivot_pos.y - camera_offset[1]
 
         pygame.draw.circle(surf, 'yellow', (render_x, render_y), 4)
         # pygame.draw.rect(surf, 'red', (render_x, render_y, img.get_width(), img.get_height()), 2)
@@ -87,7 +84,7 @@ def add_color(surf, old_color, new_color):
                 surf.set_at((x, y), final_color)
 
 def CreateGrass(width, height, grid_size):
-    return [Blade(i * grid_size, j * grid_size) for j in range(height // grid_size) for i in range(width // grid_size)]
+    return [Blade(i + grid_size//2, j + grid_size//2) for j in range(0, height, grid_size) for i in range(0, width, grid_size)]
 
 
 def CountGrassBlades(grass):
@@ -98,12 +95,13 @@ def CountGrassBlades(grass):
 
 def HandleGrass(draw_surf, grass, wind_force, t):
     draw_surf.blits([blade.get_draw_offset(ROTATED_BLADES) for blade in grass])
+    # [blade.draw_hitboxes(draw_surf) for blade in grass]
     [blade.update(t, wind_force) for blade in grass]
 
 # Generates a simple grass image and saves it as a .png file
 def GenerateGrassImg(width, height, color=(63, 155, 11), save_path="grass.png"):
     image = pygame.Surface((width, height), pygame.SRCALPHA)
-    pygame.draw.polygon(image, color, [(0, height), (width, 0), (width - random.randint(2, 3), height-random.randint(2, 3)), (random.randint(2, 3), height-random.randint(2, 3))])
+    pygame.draw.polygon(image, color, [(0, height), (width/2, 0), (width, height)])
 
     pygame.image.save(image, save_path)
 
@@ -117,8 +115,10 @@ ROTATED_BLADES = {
 
 # Shade Blades
 SHADED_BLADES = BLADE.copy()
-add_color(SHADED_BLADES, (63, 155, 11), (-40, -40, -10))
+add_color(SHADED_BLADES, GRASS_PROPERTIES['color'], (-40, -40, -10))
 
 # Brighten Blades
 HIGHLIGHTENED_BLADES = BLADE.copy()
-add_color(HIGHLIGHTENED_BLADES, (63, 155, 11), (40, 40, 40))
+add_color(HIGHLIGHTENED_BLADES, GRASS_PROPERTIES['color'], (40, 40, 40))
+
+GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
