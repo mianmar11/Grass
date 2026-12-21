@@ -5,6 +5,8 @@ Purpose: The purpose of this program is to demonstrate Simple 2D grass.
 
 Specification: This program create a simple grass visual 
 that can interact with given object that can eiither be mouse, or an game object.
+
+Credits: DaFluffyPotato, Challacade, jeffreythompson.org
 '''
 import pygame
 from CONSTANTS import *
@@ -32,11 +34,12 @@ pygame.time.set_timer(DEBUG_TIMER, 1000)
 # Grass Generation
 from grass import *
 grass_gap_size = 16
-grass = CreateGrass(10, 1, grass_gap_size)
+grass = CreateGrass(1, 1, grass_gap_size)
 
 camera_offset = [0, 0]
 isCameraActive = False
 chunk_pos = [(camera_offset[0] + WIDTH/2) // CHUNK_SIZE * CHUNK_SIZE, (camera_offset[1] + HEIGHT/2) // CHUNK_SIZE * CHUNK_SIZE]
+
 
 # Wind Settings
 iTime = 0           # Time to use for grass sway motion
@@ -50,9 +53,11 @@ radius = 24
 
 # Debugging
 isDebugging = True
+total_chunks = CountGrassBlades(grass)
 total_blades = sum([len(grass[chunk]) for chunk in grass.keys()])
 
 
+# Functions
 def DisplayDebugInfo(grass, wind_force, chunk_pos, global_angle, iTime, total_blades):
     print(f"Wind Force: {wind_force:.2f} | Wind Angle: {global_angle:.2f} | Time: {iTime:.2f}")
     
@@ -67,10 +72,11 @@ def DisplayDebugInfo(grass, wind_force, chunk_pos, global_angle, iTime, total_bl
         except KeyError:
             pass
 
-    print(f"Active Chunks: {active_chunks} | Grass Blades: {total_blades} | Active Grass Blades: {active_grass_blades}")
+    print(f"Total Chunks: {len(grass)} | Total Grass Blades: {total_blades}")
+    print(f"Active Chunks: {active_chunks} | Active Grass Blades: {active_grass_blades}")
 
-def DisplayGrassBladeCount(grass, total_blades):
-    print(f"Chunks: {CountGrassBlades(grass)} | Grass Blades: {total_blades}")
+def DisplayGrassBladeCount(total_chunks, total_blades):
+    print(f"Chunks: {total_chunks} | Grass Blades: {total_blades}")
 
 def DrawChunkGrid(surf, camera_offset):
     for chunk_x in range(-CHUNK_SIZE, WIDTH + CHUNK_SIZE, CHUNK_SIZE):
@@ -91,11 +97,6 @@ def UpdateCamera(camera_offset, mpos, dt):
     elif mpos[1] > HEIGHT - 100:
         camera_offset[1] += 100 * dt * 2
 
-
-# Display Grass Blade Count
-if isDebugging:
-    DisplayGrassBladeCount(grass, total_blades)
-    print()
 
 # Main Loop
 while isRunning:
@@ -119,6 +120,7 @@ while isRunning:
         if event.type == DEBUG_TIMER:
             if isDebugging:
                 DisplayDebugInfo(grass, wind_force, chunk_pos, global_angle, iTime, total_blades)
+                print("-" * 50)
 
         if event.type == FPS_TIMER:
             pygame.display.set_caption(f"2D Grass Simulation | FPS: {int(clock.get_fps())}")
@@ -144,7 +146,11 @@ while isRunning:
     pygame.draw.circle(screen, "#DADADA", (mpos[0], mpos[1]), radius, 3 if not isCameraActive else 0)
 
     # Grass
-    HandleGrass(screen, grass, wind_force, iTime, camera_offset, chunk_pos, isDebugging)
+    if isDebugging:
+        DisplayNearbyGrassChunks(screen, grass, obj_pos, camera_offset)
+    
+    HandleGrass(screen, grass, wind_force, iTime, camera_offset, chunk_pos, obj_pos, radius)
+    
     if isDebugging:
         DisplayNearbyBladesCollisions(screen, grass, obj_pos, camera_offset)
 
