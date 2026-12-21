@@ -19,7 +19,8 @@ NEIGHBOR_CHUNK_OFFSETS = [
 
 # Grass Settings
 GRASS_PROPERTIES = {
-    "color" : (63, 155, 11),
-    "size"  : [8, 64],
-    "pivot" : (4, 64),  # Relative to the size (centered-bottom)
+    "color" : (63, 155, 11),# RGB Color of the Grass Blade
+    "size"  : [8, 64],      # Width and Height of the Grass Blade Image
+    "pivot" : (4, 64),      # Relative to the size (centered-bottom)
+    "collision_radius" : 24,# Radius of the collision circle for each Grass Blade (Centered at the center poistion)
 }

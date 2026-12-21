@@ -31,7 +31,8 @@ pygame.time.set_timer(DEBUG_TIMER, 1000)
 
 # Grass Generation
 from grass import *
-grass = CreateGrass(32, 32, 16)
+grass_gap_size = 16
+grass = CreateGrass(10, 1, grass_gap_size)
 
 camera_offset = [0, 0]
 isCameraActive = False
@@ -42,6 +43,10 @@ iTime = 0           # Time to use for grass sway motion
 wind_force = 20     # Magnitude of wind force at given setting
 global_angle = 0    # Angle of wind direction
 
+
+# Interactive Object Settings
+obj_pos = [WIDTH/2, HEIGHT/2]
+radius = 24
 
 # Debugging
 isDebugging = True
@@ -118,7 +123,16 @@ while isRunning:
         if event.type == FPS_TIMER:
             pygame.display.set_caption(f"2D Grass Simulation | FPS: {int(clock.get_fps())}")
 
+    # Update Global Angle for Wind Direction
     global_angle = sin(iTime)
+
+    # Update Camera & Chhnk Offset
+    if isCameraActive:
+        UpdateCamera(camera_offset, mpos, dt)
+        chunk_pos = [(camera_offset[0] + WIDTH/2) // CHUNK_SIZE * CHUNK_SIZE, (camera_offset[1] + HEIGHT/2) // CHUNK_SIZE * CHUNK_SIZE]
+
+    # Update Object Position
+    obj_pos = [mpos[0] + camera_offset[0], mpos[1] + camera_offset[1]]
 
     # Update Screen
     screen.fill("#045162")
@@ -126,14 +140,13 @@ while isRunning:
     # Draw Chunked Grid
     DrawChunkGrid(screen, camera_offset)
 
-    # Update Camera & Chhnk Offset
-    if isCameraActive:
-        UpdateCamera(camera_offset, mpos, dt)
-        chunk_pos = [(camera_offset[0] + WIDTH/2) // CHUNK_SIZE * CHUNK_SIZE, (camera_offset[1] + HEIGHT/2) // CHUNK_SIZE * CHUNK_SIZE]
+    # Draw Mouse Collision Circle
+    pygame.draw.circle(screen, "#DADADA", (mpos[0], mpos[1]), radius, 3 if not isCameraActive else 0)
 
-    # print(chunk_pos)
     # Grass
-    HandleGrass(screen, grass, wind_force, iTime, camera_offset, chunk_pos)
+    HandleGrass(screen, grass, wind_force, iTime, camera_offset, chunk_pos, isDebugging)
+    if isDebugging:
+        DisplayNearbyBladesCollisions(screen, grass, obj_pos, camera_offset)
 
     iTime += 2 * dt
     pygame.display.flip()
