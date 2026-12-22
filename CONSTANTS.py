@@ -2,7 +2,7 @@ WIDTH = 640     # SCREEN WIDTH
 HEIGHT = 640    # SCREEN HEIGHT
 GRID_SIZE = 32  # BACKGROUND GRID SIZE
 
-CHUNK_SIZE = WIDTH // 8  # SIZE OF EACH CHUNK (FOR CACHING GRASS BLADES)
+CHUNK_SIZE = 80 # SIZE OF EACH CHUNK (FOR CACHING GRASS BLADES)
 NEIGHBOR_CHUNK_OFFSETS = [ # Draw from topright to bottomleft
     (4, -4), (3, -4), (2, -4), (1, -4), (0, -4), (-1, -4), (-2, -4), (-3, -4), (-4, -4), 
     (4, -3), (3, -3), (2, -3), (1, -3), (0, -3), (-1, -3), (-2, -3), (-3, -3), (-4, -3), 
@@ -14,7 +14,7 @@ NEIGHBOR_CHUNK_OFFSETS = [ # Draw from topright to bottomleft
     (4, 3),  (3, 3),  (2, 3),  (1, 3),  (0, 3),  (-1, 3),  (-2, 3),  (-3, 3),  (-4, 3), 
     (4, 4),  (3, 4),  (2, 4),  (1, 4),  (0, 4),  (-1, 4),  (-2, 4),  (-3, 4),  (-4, 4), 
     (4, 5),  (3, 5),  (2, 5),  (1, 5),  (0, 5),  (-1, 5),  (-2, 5),  (-3, 5),  (-4, 5), 
-]
+] # Note: (May need to add more offsets to columns if the blade rotation causes baldes to be drawn outside of the chunk they are in)
 
 
 # Grass Settings

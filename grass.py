@@ -10,7 +10,7 @@ noise = PerlinNoise(octaves=4, seed=42)
 
 
 class Blade:
-    def __init__(self, x, y):
+    def __init__(self, x, y, angle_at_rest=0):
         self.has_been_cut = False
         self.is_colliding = False
 
@@ -27,33 +27,34 @@ class Blade:
         # Motion
         self.timing_offset = noise([self.x / WIDTH, self.y / HEIGHT]) * 2 * pi
         self.angle = sin(0 + self.timing_offset) # Default angle of the blade (may use as unqiue id for caching)
-        self.angle_at_rest = 0
+        self.angle_origin = 0  # Reference point for the angle of the blade (used for calculating sway motion)
+        self.angle_at_rest = angle_at_rest # Angle of the blade at rest (when no forces are applied)
 
     def get_center_pos(self) -> pygame.math.Vector2:
         return self.center_pos
 
     def get_draw_offset(self, imgs, camera_offset=[0, 0]) -> tuple[pygame.Surface, tuple[int, int]]:
-        angle_key = round(self.angle)
+        angle = round(self.angle)
 
-        if angle_key not in imgs:
+        if angle not in imgs:
             # Add new rotated image if it doesn't exist yet
-            imgs[(angle_key)] = pygame.transform.rotate(BLADE, self.angle)
+            imgs[(angle)] = pygame.transform.rotate(BLADE, angle)
 
             # Add shade based on the rotation angle
-            shade = pygame.transform.rotate(SHADED_BLADES, self.angle)
-            shade_amount = sin(self.angle/90 * pi / 2) * 255
+            shade = pygame.transform.rotate(SHADED_BLADES, angle)
+            shade_amount = sin(angle/90 * pi / 2) * 255
             shade.set_alpha(shade_amount)
-            imgs[(angle_key)].blit(shade, (0, 0))
+            imgs[(angle)].blit(shade, (0, 0))
 
             # Add brightened version for highlights
-            bright = pygame.transform.rotate(HIGHLIGHTENED_BLADES, self.angle)
-            bright_amount = sin(-self.angle/90 * pi / 2) * 255
+            bright = pygame.transform.rotate(HIGHLIGHTENED_BLADES, angle)
+            bright_amount = sin(-angle/90 * pi / 2) * 255
             bright.set_alpha(bright_amount)
-            imgs[(angle_key)].blit(bright, (0, 0))
+            imgs[(angle)].blit(bright, (0, 0))
 
 
-        img = imgs[angle_key]
-        rect = rotate_on_pivot(img.get_size(), self.angle, self.pivot_pos, self.center_pos)
+        img = imgs[angle]
+        rect = rotate_on_pivot(img.get_size(), angle, self.pivot_pos, self.center_pos)
 
         render_x = rect.x - camera_offset[0]
         render_y = rect.y - camera_offset[1]    
@@ -75,18 +76,12 @@ class Blade:
 
     def update(self, t, wind_force):
         sway = sin(t + self.timing_offset) * wind_force
-        sway *= 1 - min(1, abs(self.angle_at_rest) / MAX_PUSH) # Damp the angle if the blade has been pushed by a force
-        self.angle = max(-MAX_ANGLE, min(MAX_ANGLE, sway + self.angle_at_rest)) # Clamp the angle to the maximum angle
-        self.angle = sway + self.angle_at_rest
+        sway *= 1 - min(1, abs(self.angle_origin) / MAX_PUSH) # Damp the angle if the blade has been pushed by a force
+        self.angle = max(-MAX_ANGLE, min(MAX_ANGLE, sway + self.angle_origin)) # Clamp the angle to the maximum angle
+        self.angle = sway + self.angle_origin + self.angle_at_rest
 
 
 # Member Functions
-def rotate_on_pivot(image_size: tuple,angle: float, pivot_pos: vec2|tuple, center_pos: vec2|tuple):
-    center_offset = pivot_pos + (center_pos - pivot_pos).rotate(-angle)
-    rect = pygame.Rect(center_offset.x - image_size[0]/2, center_offset.y - image_size[1]/2, image_size[0], image_size[1])
-
-    return rect
-
 def add_color(surf, new_color):
     for x in range(surf.get_width()):
         for y in range(surf.get_height()):
@@ -101,15 +96,54 @@ def add_color(surf, new_color):
                 )
                 surf.set_at((x, y), final_color)  # Preserve the original alpha value
 
+def get_nearby_chunks(grass: dict, pos: tuple, reach: int):
+    x0 = int((pos[0] - reach) // CHUNK_SIZE) * CHUNK_SIZE
+    x1 = int((pos[0] + reach) // CHUNK_SIZE) * CHUNK_SIZE
+    y0 = int((pos[1] - reach) // CHUNK_SIZE) * CHUNK_SIZE
+    y1 = int((pos[1] + reach) // CHUNK_SIZE) * CHUNK_SIZE
+    
+    for cy in range(y0, y1 + 1, CHUNK_SIZE):
+        for cx in range(x0, x1 + 1, CHUNK_SIZE):
+            chunk = grass.get((cx, cy))
+            if chunk:
+                yield chunk
+
+def rotate_on_pivot(image_size: tuple,angle: float, pivot_pos: vec2|tuple, center_pos: vec2|tuple):
+    center_offset = pivot_pos + (center_pos - pivot_pos).rotate(-angle)
+    rect = pygame.Rect(center_offset.x - image_size[0]/2, center_offset.y - image_size[1]/2, image_size[0], image_size[1])
+
+    return rect
+
 
 # Public Functions
+def ApplyForce(grass, obj_pos, obj_radius, max_push=MAX_PUSH):
+    reach = obj_radius + GRASS_PROPERTIES['collision_radius']
+    reach2 = reach * reach
+
+    for chunk in get_nearby_chunks(grass, obj_pos, reach):
+        for blade in chunk.values():
+            dx = blade.center_pos.x - obj_pos[0]
+            dy = blade.center_pos.y - obj_pos[1]
+            d2 = dx * dx + dy * dy
+
+            if d2 >= reach2:
+                continue
+
+            d = sqrt(d2) or 1e-6
+            falloff = 1 - d / reach
+            push = -(dx / d) * falloff * max_push    # away from the object
+
+            if abs(push) > abs(blade.angle_origin):
+                blade.angle_origin = push
+                active_blades.add(blade)
+
 def CountGrassBlades(grass):
     count = 0
     for blade in grass:
         count += 1
     return count
 
-def CreateGrass(width, height, gap_size):
+def CreateGrass(width, height, gap_size, starting_angle=0):
     grass_blades = {}
     cached_blades_counter = {}
 
@@ -123,7 +157,7 @@ def CreateGrass(width, height, gap_size):
             if grass_blades.get(chunk_offset) == None:
                 grass_blades[chunk_offset] = {}
 
-            blade = Blade(*blade_pos)
+            blade = Blade(*blade_pos, starting_angle)
             pos_key = (blade.center_pos.x // gap_size, blade.center_pos.y // gap_size) # Round the y position to the nearest gap size for caching
             grass_blades[chunk_offset][pos_key] = blade
 
@@ -150,7 +184,7 @@ def DisplayNearbyGrassChunks(draw_surf, grass, obj_pos, camera_offset):
 
         pygame.draw.rect(draw_surf, "#DADADA", (chunk_offset[0] - camera_offset[0], chunk_offset[1] - camera_offset[1], CHUNK_SIZE, CHUNK_SIZE), 2)
 
-def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos=[0, 0], obj_pos=[0, 0], obj_radius=24, max_push=30):
+def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos=[0, 0]):
     for offset in NEIGHBOR_CHUNK_OFFSETS:
         chunk_offset = (chunk_pos[0] + offset[0] * CHUNK_SIZE, chunk_pos[1] + offset[1] * CHUNK_SIZE)
         
@@ -159,32 +193,18 @@ def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos
 
         # Draw Grass Blades
         draw_surf.blits([grass[chunk_offset][key].get_draw_offset(ROTATED_BLADES, camera_offset) for key in grass[chunk_offset].keys()])
-        # [grass[chunk_offset][key].draw_hitboxes(draw_surf, camera_offset) for key in grass[chunk_offset].keys() if isDebugging]
 
         # Update Grass Blades
         [grass[chunk_offset][key].update(t, wind_force) for key in grass[chunk_offset].keys()]
 
-    # Handle Grass Blade Collisions with Object
-    # for offset in [(-1, -1), (0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]:
-    #     chunk_offset = (int(obj_pos[0] // CHUNK_SIZE * CHUNK_SIZE + offset[0] * CHUNK_SIZE), int(obj_pos[1] // CHUNK_SIZE * CHUNK_SIZE + offset[1] * CHUNK_SIZE))
+def RelaxBlades(dt, stiffness=6.0):
+    k = exp(-stiffness * dt)
+    for blade in list(active_blades):
+        blade.angle_origin *= k
 
-    #     if chunk_offset not in grass:
-    #         continue
-
-    #     for key in grass[chunk_offset].keys():
-    #         blade = grass[chunk_offset][key]
-
-    #         blade_pivot_pos = blade.get_pivot_pos()
-    #         distance = vec2(blade_pivot_pos).distance_to(vec2(obj_pos))
-
-    #         # Check Collision
-    #         if distance < (obj_radius + GRASS_PROPERTIES['collision_radius']):
-    #             print(f"Collision Detected: Blade at {blade_pivot_pos} with Object at {obj_pos} | Distance: {distance:.2f}")
-    #             # Calculate the angle of the blade based on the object's position
-    #             direction = vec2(blade_pivot_pos) - vec2(obj_pos)
-    #             push = -(direction.x / distance) * (1 - distance / obj_radius) * max_push
-    #             if abs(push) > abs(blade.angle_at_rest):   # strongest push wins
-    #                 blade.angle_at_rest = push
+        if abs(blade.angle_origin) < 0.5:  # Let blade sway back
+            blade.angle_origin = 0
+            active_blades.discard(blade)
 
 
 # Generates a simple grass image and saves it as a .png file
@@ -208,7 +228,7 @@ def GenerateGrassImg(width, height, color=(63, 155, 11), save_path="grass.png"):
 
 
 # Generate Grass Image
-# GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
+GenerateGrassImg(GRASS_PROPERTIES['size'][0], GRASS_PROPERTIES['size'][1], GRASS_PROPERTIES['color'], "grass.png")
 
 # Set Up Necessary Global Grass Assets
 BLADE = pygame.image.load("grass.png").convert_alpha()
@@ -224,3 +244,6 @@ add_color(SHADED_BLADES, (-80, -80, -80))
 # Brighten Blades
 HIGHLIGHTENED_BLADES = BLADE.copy()
 add_color(HIGHLIGHTENED_BLADES, (40, 40, 40))
+
+# Active Rotation Blades
+active_blades = set()   # blades currently bent
