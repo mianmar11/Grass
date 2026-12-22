@@ -34,7 +34,7 @@ pygame.time.set_timer(DEBUG_TIMER, 1000)
 # Grass Generation
 from grass import *
 grass_gap_size = 16
-grass = CreateGrass(1, 1, grass_gap_size)
+grass = CreateGrass(32, 32, grass_gap_size)
 
 camera_offset = [0, 0]
 isCameraActive = False
@@ -52,7 +52,7 @@ obj_pos = [WIDTH/2, HEIGHT/2]
 radius = 24
 
 # Debugging
-isDebugging = True
+isDebugging = False
 total_chunks = CountGrassBlades(grass)
 total_blades = sum([len(grass[chunk]) for chunk in grass.keys()])
 
@@ -142,9 +142,6 @@ while isRunning:
     # Draw Chunked Grid
     DrawChunkGrid(screen, camera_offset)
 
-    # Draw Mouse Collision Circle
-    pygame.draw.circle(screen, "#DADADA", (mpos[0], mpos[1]), radius, 3 if not isCameraActive else 0)
-
     # Grass
     if isDebugging:
         DisplayNearbyGrassChunks(screen, grass, obj_pos, camera_offset)
@@ -153,6 +150,9 @@ while isRunning:
     
     if isDebugging:
         DisplayNearbyBladesCollisions(screen, grass, obj_pos, camera_offset)
+
+    # Draw Mouse Collision Circle
+    pygame.draw.circle(screen, "#DADADA", (mpos[0], mpos[1]), radius, 3 if not isCameraActive else 0)
 
     iTime += 2 * dt
     pygame.display.flip()

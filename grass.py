@@ -33,24 +33,26 @@ class Blade:
         return self.center_pos
 
     def get_draw_offset(self, imgs, camera_offset=[0, 0]) -> tuple[pygame.Surface, tuple[int, int]]:
-        if int(self.angle) not in imgs:
+        angle_key = round(self.angle)
+
+        if angle_key not in imgs:
             # Add new rotated image if it doesn't exist yet
-            imgs[(int(self.angle))] = pygame.transform.rotate(BLADE, self.angle)
+            imgs[(angle_key)] = pygame.transform.rotate(BLADE, self.angle)
 
             # Add shade based on the rotation angle
             shade = pygame.transform.rotate(SHADED_BLADES, self.angle)
             shade_amount = sin(self.angle/90 * pi / 2) * 255
             shade.set_alpha(shade_amount)
-            imgs[(int(self.angle))].blit(shade, (0, 0))
+            imgs[(angle_key)].blit(shade, (0, 0))
 
             # Add brightened version for highlights
             bright = pygame.transform.rotate(HIGHLIGHTENED_BLADES, self.angle)
             bright_amount = sin(-self.angle/90 * pi / 2) * 255
             bright.set_alpha(bright_amount)
-            imgs[(int(self.angle))].blit(bright, (0, 0))
+            imgs[(angle_key)].blit(bright, (0, 0))
 
 
-        img = imgs[int(self.angle)]
+        img = imgs[angle_key]
         rect = rotate_on_pivot(img.get_size(), self.angle, self.pivot_pos, self.center_pos)
 
         render_x = rect.x - camera_offset[0]
@@ -73,9 +75,8 @@ class Blade:
 
     def update(self, t, wind_force):
         sway = sin(t + self.timing_offset) * wind_force
-        
-        # optional: a heavily bent blade sways less
-        sway *= 1 - min(1, abs(self.angle_at_rest) / MAX_PUSH)
+        sway *= 1 - min(1, abs(self.angle_at_rest) / MAX_PUSH) # Damp the angle if the blade has been pushed by a force
+        self.angle = max(-MAX_ANGLE, min(MAX_ANGLE, sway + self.angle_at_rest)) # Clamp the angle to the maximum angle
         self.angle = sway + self.angle_at_rest
 
 
@@ -164,26 +165,26 @@ def HandleGrass(draw_surf, grass, wind_force, t, camera_offset=[0, 0], chunk_pos
         [grass[chunk_offset][key].update(t, wind_force) for key in grass[chunk_offset].keys()]
 
     # Handle Grass Blade Collisions with Object
-    for offset in [(-1, -1), (0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]:
-        chunk_offset = (int(obj_pos[0] // CHUNK_SIZE * CHUNK_SIZE + offset[0] * CHUNK_SIZE), int(obj_pos[1] // CHUNK_SIZE * CHUNK_SIZE + offset[1] * CHUNK_SIZE))
+    # for offset in [(-1, -1), (0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]:
+    #     chunk_offset = (int(obj_pos[0] // CHUNK_SIZE * CHUNK_SIZE + offset[0] * CHUNK_SIZE), int(obj_pos[1] // CHUNK_SIZE * CHUNK_SIZE + offset[1] * CHUNK_SIZE))
 
-        if chunk_offset not in grass:
-            continue
+    #     if chunk_offset not in grass:
+    #         continue
 
-        for key in grass[chunk_offset].keys():
-            blade = grass[chunk_offset][key]
+    #     for key in grass[chunk_offset].keys():
+    #         blade = grass[chunk_offset][key]
 
-            blade_pivot_pos = blade.get_pivot_pos()
-            distance = vec2(blade_pivot_pos).distance_to(vec2(obj_pos))
+    #         blade_pivot_pos = blade.get_pivot_pos()
+    #         distance = vec2(blade_pivot_pos).distance_to(vec2(obj_pos))
 
-            # Check Collision
-            if distance < (obj_radius + GRASS_PROPERTIES['collision_radius']):
-                print(f"Collision Detected: Blade at {blade_pivot_pos} with Object at {obj_pos} | Distance: {distance:.2f}")
-                # Calculate the angle of the blade based on the object's position
-                direction = vec2(blade_pivot_pos) - vec2(obj_pos)
-                push = -(direction.x / distance) * (1 - distance / obj_radius) * max_push
-                if abs(push) > abs(blade.angle_at_rest):   # strongest push wins
-                    blade.angle_at_rest = push
+    #         # Check Collision
+    #         if distance < (obj_radius + GRASS_PROPERTIES['collision_radius']):
+    #             print(f"Collision Detected: Blade at {blade_pivot_pos} with Object at {obj_pos} | Distance: {distance:.2f}")
+    #             # Calculate the angle of the blade based on the object's position
+    #             direction = vec2(blade_pivot_pos) - vec2(obj_pos)
+    #             push = -(direction.x / distance) * (1 - distance / obj_radius) * max_push
+    #             if abs(push) > abs(blade.angle_at_rest):   # strongest push wins
+    #                 blade.angle_at_rest = push
 
 
 # Generates a simple grass image and saves it as a .png file
